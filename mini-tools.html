@@ -1,0 +1,1112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Mini Tools</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  :root {
+    --bg: #070b1a; --panel: rgba(20, 28, 60, 0.75); --line: rgba(0, 240, 255, 0.35);
+    --cyan: #00f0ff; --pink: #ff2bd6; --lime: #7dff3a; --gold: #ffd23f; --text: #e8f4ff;
+  }
+  html, body { height: 100%; }
+  body {
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+    background: radial-gradient(ellipse at top, #1a1550 0%, var(--bg) 60%);
+    color: var(--text); overflow-x: hidden; min-height: 100vh;
+    user-select: none; -webkit-user-select: none;
+  }
+  /* 3D moving neon grid floor */
+  .grid-floor {
+    position: fixed; left: -50%; right: -50%; bottom: -10%; height: 70vh; z-index: 0;
+    background-image:
+      linear-gradient(var(--line) 1px, transparent 1px),
+      linear-gradient(90deg, var(--line) 1px, transparent 1px);
+    background-size: 60px 60px;
+    transform: perspective(400px) rotateX(65deg);
+    transform-origin: center top;
+    animation: gridMove 3s linear infinite;
+    mask-image: linear-gradient(to top, black 30%, transparent 100%);
+    -webkit-mask-image: linear-gradient(to top, black 30%, transparent 100%);
+    pointer-events: none;
+  }
+  @keyframes gridMove { from { background-position: 0 0; } to { background-position: 0 60px; } }
+  .stars { position: fixed; inset: 0; z-index: 0; pointer-events: none; }
+
+  .app { position: relative; z-index: 1; max-width: 900px; margin: 0 auto; padding: 16px; }
+  h1 {
+    text-align: center; font-size: clamp(28px, 6vw, 44px); letter-spacing: 3px; margin: 6px 0 14px;
+    background: linear-gradient(90deg, var(--cyan), var(--pink), var(--gold));
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(0 0 12px rgba(0,240,255,0.5));
+  }
+  .tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 14px; }
+  .tab {
+    border: 1px solid var(--line); background: var(--panel); color: var(--text);
+    padding: 12px 4px; border-radius: 14px; font-size: 15px; font-weight: 700; cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+    transition: transform .15s, box-shadow .2s, background .2s; backdrop-filter: blur(6px);
+  }
+  .tab span.ico { font-size: 26px; }
+  .tab:active { transform: scale(0.95); }
+  .tab.active {
+    background: linear-gradient(135deg, rgba(0,240,255,0.3), rgba(255,43,214,0.3));
+    box-shadow: 0 0 18px rgba(0,240,255,0.6), inset 0 0 12px rgba(255,255,255,0.15);
+    border-color: var(--cyan);
+  }
+  .panel {
+    display: none; background: var(--panel); border: 1px solid var(--line); border-radius: 20px;
+    padding: 16px; backdrop-filter: blur(10px); box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+    animation: pop .35s ease;
+  }
+  .panel.show { display: block; }
+  @keyframes pop { from { opacity: 0; transform: translateY(14px) scale(.98); } to { opacity: 1; transform: none; } }
+  h2 { font-size: 22px; margin-bottom: 12px; color: var(--cyan); text-shadow: 0 0 10px rgba(0,240,255,.6); }
+
+  .btn {
+    border: none; border-radius: 12px; padding: 12px 18px; font-size: 16px; font-weight: 700;
+    cursor: pointer; color: #061022; background: var(--cyan); min-height: 46px;
+    box-shadow: 0 4px 0 rgba(0,0,0,0.35), 0 0 14px rgba(0,240,255,0.45);
+    transition: transform .1s, box-shadow .1s, filter .2s;
+  }
+  .btn:active { transform: translateY(3px); box-shadow: 0 1px 0 rgba(0,0,0,0.35); }
+  .btn.pink { background: var(--pink); color: #fff; box-shadow: 0 4px 0 rgba(0,0,0,.35), 0 0 14px rgba(255,43,214,.5); }
+  .btn.lime { background: var(--lime); }
+  .btn.gold { background: var(--gold); }
+  .btn.ghost { background: rgba(255,255,255,0.1); color: var(--text); box-shadow: 0 4px 0 rgba(0,0,0,.35); }
+  .btn:disabled { filter: grayscale(1) brightness(.6); cursor: not-allowed; }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .center { justify-content: center; }
+
+  /* ---------- DRAW ---------- */
+  .canvas-wrap {
+    position: relative; width: 100%; height: 55vh; min-height: 300px; border-radius: 16px; overflow: hidden;
+    background: #ffffff; margin-top: 12px; box-shadow: inset 0 0 0 3px var(--cyan), 0 0 20px rgba(0,240,255,.35);
+  }
+  #drawCanvas { width: 100%; height: 100%; display: block; touch-action: none; cursor: crosshair; }
+  .swatch {
+    width: 38px; height: 38px; border-radius: 50%; border: 3px solid rgba(255,255,255,0.3); cursor: pointer;
+    transition: transform .15s;
+  }
+  .swatch.active { border-color: #fff; transform: scale(1.18); box-shadow: 0 0 12px #fff; }
+  .size-box { display: flex; align-items: center; gap: 8px; font-weight: 700; }
+  input[type=range] { width: 130px; accent-color: var(--cyan); height: 30px; }
+
+  /* ---------- STOPWATCH ---------- */
+  .clock {
+    font-family: "Courier New", monospace; font-weight: 700; text-align: center;
+    font-size: clamp(48px, 13vw, 96px); margin: 20px 0;
+    color: var(--lime); text-shadow: 0 0 20px rgba(125,255,58,.7);
+  }
+  .clock small { font-size: .5em; color: var(--cyan); text-shadow: 0 0 14px rgba(0,240,255,.7); }
+  .ring { width: 200px; height: 200px; margin: 0 auto; position: relative; }
+  .ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+  .ring .clock-in { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+  .laps { margin-top: 14px; max-height: 220px; overflow-y: auto; }
+  .lap {
+    display: flex; justify-content: space-between; padding: 10px 14px; margin-bottom: 6px;
+    background: rgba(255,255,255,0.06); border-left: 4px solid var(--pink); border-radius: 8px;
+    font-family: "Courier New", monospace; font-size: 17px; animation: pop .3s ease;
+  }
+  .lap.best { border-left-color: var(--lime); }
+  .lap.worst { border-left-color: #ff4b4b; }
+
+  /* ---------- DICE ---------- */
+  .dice-area {
+    display: flex; flex-wrap: wrap; justify-content: center; gap: 34px; padding: 40px 10px; min-height: 230px;
+    perspective: 900px;
+  }
+  .die-holder { width: 110px; height: 110px; perspective: 600px; }
+  .die {
+    width: 100%; height: 100%; position: relative; transform-style: preserve-3d;
+    transition: transform 1.3s cubic-bezier(.2,.9,.25,1.05);
+    transform: rotateX(-20deg) rotateY(25deg);
+  }
+  .face {
+    position: absolute; width: 110px; height: 110px; border-radius: 18px;
+    background: radial-gradient(circle at 30% 30%, #ffffff, #dfe7ff 70%, #b9c6ef);
+    border: 2px solid rgba(0,0,0,0.08);
+    box-shadow: inset 0 0 18px rgba(0,0,0,0.18);
+    display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); padding: 14px;
+    backface-visibility: hidden; -webkit-backface-visibility: hidden;
+  }
+  .pip {
+    width: 20px; height: 20px; border-radius: 50%; align-self: center; justify-self: center;
+    background: radial-gradient(circle at 35% 35%, #ff5ee6, #a1008a);
+    box-shadow: inset 0 2px 4px rgba(0,0,0,0.5);
+  }
+  .f1 { transform: rotateY(0deg) translateZ(55px); }
+  .f6 { transform: rotateY(180deg) translateZ(55px); }
+  .f2 { transform: rotateY(90deg) translateZ(55px); }
+  .f5 { transform: rotateY(-90deg) translateZ(55px); }
+  .f3 { transform: rotateX(90deg) translateZ(55px); }
+  .f4 { transform: rotateX(-90deg) translateZ(55px); }
+  .shadow { width: 90px; height: 16px; margin: 14px auto 0; border-radius: 50%; background: rgba(0,0,0,0.5); filter: blur(6px); }
+  .total {
+    text-align: center; font-size: 32px; font-weight: 800; color: var(--gold);
+    text-shadow: 0 0 14px rgba(255,210,63,.7); min-height: 44px;
+  }
+  .count-box { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 18px; }
+  .count-box .num { min-width: 30px; text-align: center; font-size: 24px; color: var(--cyan); }
+  .history { text-align: center; opacity: .75; margin-top: 8px; font-size: 15px; min-height: 20px; }
+
+  /* ---------- TEAMS ---------- */
+  textarea {
+    width: 100%; min-height: 150px; border-radius: 14px; padding: 12px; font-size: 16px; resize: vertical;
+    background: rgba(0,0,0,0.35); color: var(--text); border: 1px solid var(--line); outline: none;
+    font-family: inherit; user-select: text; -webkit-user-select: text;
+  }
+  textarea:focus { border-color: var(--cyan); box-shadow: 0 0 12px rgba(0,240,255,.4); }
+  .hint { opacity: .7; font-size: 14px; margin: 6px 0 12px; }
+  .teams { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-top: 16px; }
+  .team {
+    border-radius: 16px; padding: 14px; background: rgba(0,0,0,0.3); border: 2px solid;
+    animation: flipIn .5s ease both;
+  }
+  @keyframes flipIn { from { opacity: 0; transform: perspective(500px) rotateY(-80deg); } to { opacity: 1; transform: none; } }
+  .team h3 { margin-bottom: 8px; font-size: 19px; }
+  .team li { list-style: none; padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,0.08); font-size: 16px; }
+  .picked {
+    text-align: center; font-size: clamp(28px, 7vw, 44px); font-weight: 800; margin-top: 18px; min-height: 54px;
+    color: var(--gold); text-shadow: 0 0 18px rgba(255,210,63,.8);
+  }
+  .msg { color: #ff7b7b; font-weight: 700; margin-top: 10px; min-height: 22px; text-align: center; }
+
+  /* ---------- HEADER / FX ---------- */
+  .top { position: relative; }
+  .sound-btn {
+    position: absolute; right: 0; top: 6px; width: 48px; height: 48px; border-radius: 50%;
+    border: 1px solid var(--line); background: var(--panel); font-size: 22px; cursor: pointer; color: var(--text);
+  }
+  #confetti { position: fixed; inset: 0; z-index: 50; pointer-events: none; }
+  .btn.mode-btn.active-mode { background: var(--cyan); color: #061022; box-shadow: 0 0 14px rgba(0,240,255,.6); }
+  .btn.on { background: var(--lime); color: #061022; }
+
+  /* ---------- COIN ---------- */
+  .coin-stage { perspective: 900px; display: flex; justify-content: center; padding: 30px 0 10px; }
+  .coin { width: 170px; height: 170px; position: relative; transform-style: preserve-3d;
+    transition: transform 2s cubic-bezier(.15,.85,.25,1); }
+  .coin-face {
+    position: absolute; inset: 0; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+    flex-direction: column; font-size: 64px; font-weight: 800; border: 8px solid;
+    backface-visibility: hidden; -webkit-backface-visibility: hidden; box-shadow: inset 0 0 22px rgba(0,0,0,.35);
+  }
+  .coin-face small { font-size: 15px; letter-spacing: 3px; }
+  .heads { background: radial-gradient(circle at 35% 30%, #fff6b0, #ffcc00 50%, #b8860b); border-color: #e0a800; color: #7a5200; }
+  .tails { background: radial-gradient(circle at 35% 30%, #ffffff, #c9d3e6 50%, #7d8aa6); border-color: #aab4c8; color: #3a4560; transform: rotateX(180deg); }
+  .stats { display: flex; justify-content: center; gap: 12px; margin-top: 14px; flex-wrap: wrap; }
+  .stat { background: rgba(0,0,0,.3); border: 1px solid var(--line); border-radius: 12px; padding: 10px 16px; text-align: center; min-width: 90px; }
+  .stat b { display: block; font-size: 26px; color: var(--cyan); }
+
+  /* ---------- TIMER ---------- */
+  .unit { display: flex; flex-direction: column; align-items: center; gap: 6px; font-weight: 700; }
+  .unit .num { font-size: 26px; color: var(--cyan); }
+  .flash { animation: flash .4s ease 8; }
+  @keyframes flash { 50% { background: rgba(255,43,214,.5); } }
+
+  /* ---------- WHEEL ---------- */
+  .wheel-wrap { position: relative; width: min(380px, 82vw); aspect-ratio: 1 / 1; margin: 18px auto 10px; }
+  #wheel { width: 100%; height: 100%; display: block; filter: drop-shadow(0 0 18px rgba(0,240,255,.5)); }
+  .pointer {
+    position: absolute; top: -10px; left: 50%; transform: translateX(-50%); width: 0; height: 0; z-index: 2;
+    border-left: 18px solid transparent; border-right: 18px solid transparent; border-top: 36px solid var(--gold);
+    filter: drop-shadow(0 0 8px var(--gold));
+  }
+
+  /* ---------- SCOREBOARD ---------- */
+  .players { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; margin-top: 22px; }
+  .player { border-radius: 16px; padding: 18px 12px 14px; background: rgba(0,0,0,.3); border: 2px solid; text-align: center; position: relative; }
+  .player input {
+    width: 100%; background: transparent; border: none; border-bottom: 1px dashed rgba(255,255,255,.35); color: var(--text);
+    font-size: 18px; font-weight: 700; text-align: center; padding: 4px; outline: none; user-select: text; -webkit-user-select: text;
+  }
+  .score { font-size: 64px; font-weight: 800; margin: 6px 0; font-family: "Courier New", monospace; }
+  .score.bump { animation: bump .3s ease; }
+  @keyframes bump { 50% { transform: scale(1.3); } }
+  .crown { position: absolute; top: -20px; left: 50%; transform: translateX(-50%); font-size: 30px; display: none; }
+  .player.leader .crown { display: block; animation: float 1.5s ease-in-out infinite; }
+  @keyframes float { 50% { transform: translate(-50%, -6px); } }
+  .player .row { justify-content: center; gap: 6px; }
+  .player .btn { padding: 10px; min-width: 50px; }
+
+  @media (max-width: 520px) {
+    .tab { font-size: 12px; } .tab span.ico { font-size: 22px; }
+    .die-holder, .face { width: 80px; height: 80px; }
+    .f1,.f2,.f3,.f4,.f5,.f6 { --z: 40px; }
+    .f1 { transform: rotateY(0deg) translateZ(40px); } .f6 { transform: rotateY(180deg) translateZ(40px); }
+    .f2 { transform: rotateY(90deg) translateZ(40px); } .f5 { transform: rotateY(-90deg) translateZ(40px); }
+    .f3 { transform: rotateX(90deg) translateZ(40px); } .f4 { transform: rotateX(-90deg) translateZ(40px); }
+    .face { padding: 10px; } .pip { width: 14px; height: 14px; }
+  }
+</style>
+</head>
+<body>
+<canvas class="stars" id="stars"></canvas>
+<div class="grid-floor"></div>
+
+<div class="app">
+  <div class="top">
+    <h1>⚡ MINI TOOLS ⚡</h1>
+    <button class="sound-btn" id="soundBtn" title="Sound on/off">🔊</button>
+  </div>
+
+  <div class="tabs">
+    <button class="tab active" data-tab="draw"><span class="ico">🎨</span>Draw</button>
+    <button class="tab" data-tab="watch"><span class="ico">⏱️</span>Stopwatch</button>
+    <button class="tab" data-tab="dice"><span class="ico">🎲</span>Dice</button>
+    <button class="tab" data-tab="teams"><span class="ico">👥</span>Teams</button>
+    <button class="tab" data-tab="coin"><span class="ico">🪙</span>Coin Flip</button>
+    <button class="tab" data-tab="timer"><span class="ico">⏳</span>Timer</button>
+    <button class="tab" data-tab="wheel-panel"><span class="ico">🎡</span>Spin Wheel</button>
+    <button class="tab" data-tab="score"><span class="ico">🏆</span>Scoreboard</button>
+  </div>
+
+  <!-- DRAW -->
+  <section class="panel show" id="draw">
+    <h2>🎨 Drawing Pad</h2>
+    <div class="row" id="swatches"></div>
+    <div class="row" style="margin-top:12px">
+      <div class="size-box">Size <input type="range" id="brushSize" min="2" max="40" value="8"><span id="sizeVal">8</span></div>
+      <button class="btn ghost" id="eraserBtn">🧽 Eraser</button>
+      <button class="btn gold" id="undoBtn">↩️ Undo</button>
+      <button class="btn pink" id="clearBtn">🗑️ Clear</button>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <button class="btn ghost mode-btn active-mode" data-mode="normal">✏️ Normal</button>
+      <button class="btn ghost mode-btn" data-mode="rainbow">🌈 Rainbow</button>
+      <button class="btn ghost mode-btn" data-mode="neon">💡 Neon</button>
+      <button class="btn ghost mode-btn" data-mode="spray">💨 Spray</button>
+      <button class="btn ghost" id="mirrorBtn">🪞 Mirror: OFF</button>
+      <button class="btn ghost" id="paperBtn">🌙 Dark Paper</button>
+    </div>
+    <div class="canvas-wrap"><canvas id="drawCanvas"></canvas></div>
+  </section>
+
+  <!-- STOPWATCH -->
+  <section class="panel" id="watch">
+    <h2>⏱️ Stopwatch</h2>
+    <div class="ring">
+      <svg viewBox="0 0 200 200">
+        <circle cx="100" cy="100" r="88" stroke="rgba(255,255,255,0.1)" stroke-width="12" fill="none"/>
+        <circle id="ringArc" cx="100" cy="100" r="88" stroke="url(#grad)" stroke-width="12" fill="none"
+                stroke-linecap="round" stroke-dasharray="553" stroke-dashoffset="553"/>
+        <defs><linearGradient id="grad"><stop offset="0" stop-color="#00f0ff"/><stop offset="1" stop-color="#ff2bd6"/></linearGradient></defs>
+      </svg>
+      <div class="clock-in"><span style="font-size:40px">⏱️</span></div>
+    </div>
+    <div class="clock" id="clock">00:00<small>.00</small></div>
+    <div class="row center">
+      <button class="btn lime" id="startBtn">▶️ Start</button>
+      <button class="btn gold" id="lapBtn" disabled>🏁 Lap</button>
+      <button class="btn pink" id="resetBtn" disabled>🔄 Reset</button>
+    </div>
+    <div class="laps" id="laps"></div>
+  </section>
+
+  <!-- DICE -->
+  <section class="panel" id="dice">
+    <h2>🎲 3D Dice Roller</h2>
+    <div class="row center">
+      <div class="count-box">Dice:
+        <button class="btn ghost" id="diceMinus">➖</button>
+        <span class="num" id="diceCount">2</span>
+        <button class="btn ghost" id="dicePlus">➕</button>
+      </div>
+    </div>
+    <div class="dice-area" id="diceArea"></div>
+    <div class="total" id="diceTotal">Tap ROLL!</div>
+    <div class="row center" style="margin-top:12px">
+      <button class="btn pink" id="rollBtn" style="font-size:22px;padding:14px 40px">🎲 ROLL</button>
+    </div>
+    <div class="history" id="diceHistory"></div>
+  </section>
+
+  <!-- TEAMS -->
+  <section class="panel" id="teams">
+    <h2>👥 Team Picker</h2>
+    <textarea id="names" placeholder="Type names here, one per line or separated by commas&#10;Example:&#10;Ali&#10;Omar&#10;Sara&#10;Zayed"></textarea>
+    <div class="hint">Tip: one name per line, or use commas.</div>
+    <div class="row">
+      <div class="count-box">Teams:
+        <button class="btn ghost" id="teamMinus">➖</button>
+        <span class="num" id="teamCount">2</span>
+        <button class="btn ghost" id="teamPlus">➕</button>
+      </div>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <button class="btn lime" id="makeTeamsBtn">⚔️ Make Teams</button>
+      <button class="btn gold" id="pickOneBtn">🎯 Pick One Person</button>
+      <button class="btn ghost" id="clearNamesBtn">🗑️ Clear</button>
+    </div>
+    <div class="msg" id="teamMsg"></div>
+    <div class="picked" id="picked"></div>
+    <div class="teams" id="teamsOut"></div>
+  </section>
+
+  <!-- COIN -->
+  <section class="panel" id="coin">
+    <h2>🪙 3D Coin Flip</h2>
+    <div class="coin-stage">
+      <div class="coin" id="coinEl">
+        <div class="coin-face heads">👑<small>HEADS</small></div>
+        <div class="coin-face tails">⭐<small>TAILS</small></div>
+      </div>
+    </div>
+    <div class="total" id="coinResult">Call it or just flip!</div>
+    <div class="row center" style="margin-top:12px">
+      <button class="btn gold" id="callHeads">👑 I call Heads</button>
+      <button class="btn ghost" id="callTails">⭐ I call Tails</button>
+      <button class="btn pink" id="flipBtn">🪙 Just Flip</button>
+    </div>
+    <div class="stats">
+      <div class="stat">Heads<b id="statH">0</b></div>
+      <div class="stat">Tails<b id="statT">0</b></div>
+      <div class="stat">Streak<b id="statS">0</b></div>
+      <div class="stat">Correct calls<b id="statW">0</b></div>
+    </div>
+    <div class="row center" style="margin-top:12px"><button class="btn ghost" id="coinReset">🔄 Reset stats</button></div>
+  </section>
+
+  <!-- TIMER -->
+  <section class="panel" id="timer">
+    <h2>⏳ Countdown Timer</h2>
+    <div class="ring">
+      <svg viewBox="0 0 200 200">
+        <circle cx="100" cy="100" r="88" stroke="rgba(255,255,255,0.1)" stroke-width="12" fill="none"/>
+        <circle id="tArc" cx="100" cy="100" r="88" stroke="url(#grad2)" stroke-width="12" fill="none"
+                stroke-linecap="round" stroke-dasharray="553" stroke-dashoffset="0"/>
+        <defs><linearGradient id="grad2"><stop offset="0" stop-color="#ffd23f"/><stop offset="1" stop-color="#ff2bd6"/></linearGradient></defs>
+      </svg>
+      <div class="clock-in"><span style="font-size:40px" id="tIcon">⏳</span></div>
+    </div>
+    <div class="clock" id="tClock" style="color:var(--gold);text-shadow:0 0 20px rgba(255,210,63,.7)">01:00</div>
+    <div class="row center" id="tSetRow">
+      <div class="unit">Minutes
+        <div class="row center"><button class="btn ghost" id="tMinDown">➖</button><span class="num" id="tMinVal">1</span><button class="btn ghost" id="tMinUp">➕</button></div>
+      </div>
+      <div class="unit">Seconds
+        <div class="row center"><button class="btn ghost" id="tSecDown">➖</button><span class="num" id="tSecVal">0</span><button class="btn ghost" id="tSecUp">➕</button></div>
+      </div>
+    </div>
+    <div class="row center" style="margin-top:12px">
+      <button class="btn ghost preset" data-sec="30">30s</button>
+      <button class="btn ghost preset" data-sec="60">1 min</button>
+      <button class="btn ghost preset" data-sec="180">3 min</button>
+      <button class="btn ghost preset" data-sec="300">5 min</button>
+      <button class="btn ghost preset" data-sec="600">10 min</button>
+    </div>
+    <div class="row center" style="margin-top:14px">
+      <button class="btn lime" id="tStart">▶️ Start</button>
+      <button class="btn pink" id="tReset">🔄 Reset</button>
+    </div>
+  </section>
+
+  <!-- WHEEL -->
+  <section class="panel" id="wheel-panel">
+    <h2>🎡 Spin the Wheel</h2>
+    <div class="wheel-wrap">
+      <div class="pointer"></div>
+      <canvas id="wheel"></canvas>
+    </div>
+    <div class="picked" id="wheelResult" style="margin-top:6px"></div>
+    <div class="row center" style="margin-top:10px">
+      <button class="btn pink" id="spinBtn" style="font-size:22px;padding:14px 40px">🎡 SPIN</button>
+      <button class="btn ghost" id="removeWinBtn" disabled>❌ Remove winner</button>
+    </div>
+    <div class="msg" id="wheelMsg"></div>
+    <textarea id="wheelNames" style="min-height:110px;margin-top:8px">Pizza
+Burger
+Shawarma
+Sushi
+Pasta
+Tacos</textarea>
+    <div class="hint">Type your own options: one per line or use commas.</div>
+    <div class="row"><button class="btn ghost" id="useTeamNames">👥 Use names from Teams</button></div>
+  </section>
+
+  <!-- SCOREBOARD -->
+  <section class="panel" id="score">
+    <h2>🏆 Scoreboard</h2>
+    <div class="row">
+      <button class="btn lime" id="addPlayer">➕ Add player</button>
+      <button class="btn ghost" id="removePlayer">➖ Remove player</button>
+      <button class="btn pink" id="resetScores">🔄 Reset scores</button>
+    </div>
+    <div class="hint" style="margin-top:8px">Tap a name to change it.</div>
+    <div class="players" id="players"></div>
+  </section>
+</div>
+<canvas id="confetti"></canvas>
+
+<script>
+(function () {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+
+  /* ===== Background stars ===== */
+  const sc = $("stars"), sx = sc.getContext("2d");
+  let stars = [];
+  function sizeStars() {
+    sc.width = innerWidth; sc.height = innerHeight;
+    stars = Array.from({ length: 120 }, () => ({
+      x: Math.random() * sc.width, y: Math.random() * sc.height * 0.7,
+      r: Math.random() * 1.6 + 0.3, t: Math.random() * Math.PI * 2
+    }));
+  }
+  function drawStars() {
+    sx.clearRect(0, 0, sc.width, sc.height);
+    for (const s of stars) {
+      s.t += 0.03;
+      sx.globalAlpha = 0.4 + Math.sin(s.t) * 0.4;
+      sx.fillStyle = "#cfe9ff";
+      sx.beginPath(); sx.arc(s.x, s.y, s.r, 0, Math.PI * 2); sx.fill();
+    }
+    sx.globalAlpha = 1;
+    requestAnimationFrame(drawStars);
+  }
+  sizeStars(); drawStars();
+  addEventListener("resize", sizeStars);
+
+  /* ===== Tabs ===== */
+  document.querySelectorAll(".tab").forEach((t) => {
+    t.addEventListener("click", () => {
+      document.querySelectorAll(".tab").forEach((x) => x.classList.remove("active"));
+      document.querySelectorAll(".panel").forEach((p) => p.classList.remove("show"));
+      t.classList.add("active");
+      $(t.dataset.tab).classList.add("show");
+      if (t.dataset.tab === "draw") resizeCanvas();
+      if (t.dataset.tab === "wheel-panel") drawWheel();
+    });
+  });
+
+  /* ===== Sound (made with code, no files) ===== */
+  let soundOn = true, actx = null;
+  function beep(freq, dur, type, vol, delay) {
+    if (!soundOn) return;
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      if (actx.state === "suspended") actx.resume();
+      const t = actx.currentTime + (delay || 0);
+      const o = actx.createOscillator(), g = actx.createGain();
+      o.type = type || "sine"; o.frequency.setValueAtTime(freq || 600, t);
+      g.gain.setValueAtTime(vol || 0.15, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + (dur || 0.1));
+      o.connect(g); g.connect(actx.destination);
+      o.start(t); o.stop(t + (dur || 0.1) + 0.02);
+    } catch (e) { /* no sound available */ }
+  }
+  function tada() { [523, 659, 784, 1047].forEach((f, i) => beep(f, 0.3, "triangle", 0.15, i * 0.12)); }
+  document.addEventListener("click", (e) => {
+    if (e.target.closest(".btn, .tab, .swatch")) beep(900, 0.05, "square", 0.03);
+  });
+  $("soundBtn").addEventListener("click", () => {
+    soundOn = !soundOn; $("soundBtn").textContent = soundOn ? "🔊" : "🔇";
+    if (soundOn) beep(700, 0.1);
+  });
+
+  /* ===== Confetti ===== */
+  const cf = $("confetti"), cx = cf.getContext("2d");
+  let parts = [], cfRunning = false;
+  function confetti() {
+    cf.width = innerWidth; cf.height = innerHeight;
+    for (let i = 0; i < 160; i++) {
+      parts.push({
+        x: innerWidth / 2, y: innerHeight / 3, vx: (Math.random() - 0.5) * 18, vy: -Math.random() * 15 - 4,
+        s: Math.random() * 8 + 5, c: "hsl(" + Math.floor(Math.random() * 360) + ",100%,60%)",
+        r: Math.random() * 6, vr: (Math.random() - 0.5) * 0.3, life: 0
+      });
+    }
+    if (!cfRunning) { cfRunning = true; requestAnimationFrame(cfLoop); }
+  }
+  function cfLoop() {
+    cx.clearRect(0, 0, cf.width, cf.height);
+    for (const p of parts) {
+      p.vy += 0.4; p.vx *= 0.99; p.x += p.vx; p.y += p.vy; p.r += p.vr; p.life++;
+      cx.save(); cx.translate(p.x, p.y); cx.rotate(p.r); cx.fillStyle = p.c;
+      cx.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2); cx.restore();
+    }
+    parts = parts.filter((p) => p.y < cf.height + 40 && p.life < 400);
+    if (parts.length) requestAnimationFrame(cfLoop);
+    else { cfRunning = false; cx.clearRect(0, 0, cf.width, cf.height); }
+  }
+
+  /* ===== DRAWING PAD ===== */
+  const canvas = $("drawCanvas"), ctx = canvas.getContext("2d");
+  const colors = ["#111111", "#ff2b2b", "#ff8c00", "#ffd23f", "#2ecc40", "#00c3ff", "#3b4cff", "#b026ff", "#ff2bd6", "#8b5a2b"];
+  let color = colors[0], erasing = false, drawing = false, last = null;
+  const undoStack = [];
+
+  const sw = $("swatches");
+  colors.forEach((c, i) => {
+    const d = document.createElement("div");
+    d.className = "swatch" + (i === 0 ? " active" : "");
+    d.style.background = c;
+    d.addEventListener("click", () => {
+      color = c; erasing = false; $("eraserBtn").classList.remove("lime"); $("eraserBtn").classList.add("ghost");
+      document.querySelectorAll(".swatch").forEach((x) => x.classList.remove("active"));
+      d.classList.add("active");
+    });
+    sw.appendChild(d);
+  });
+
+  $("brushSize").addEventListener("input", (e) => { $("sizeVal").textContent = e.target.value; });
+
+  $("eraserBtn").addEventListener("click", () => {
+    erasing = !erasing;
+    $("eraserBtn").classList.toggle("lime", erasing);
+    $("eraserBtn").classList.toggle("ghost", !erasing);
+  });
+
+  function resizeCanvas() {
+    const r = canvas.getBoundingClientRect();
+    if (r.width === 0) return;
+    const dpr = window.devicePixelRatio || 1;
+    const W = Math.round(r.width * dpr), H = Math.round(r.height * dpr);
+    if (canvas.width === W && canvas.height === H) return;
+    let old = null;
+    if (canvas.width > 0 && canvas.height > 0) {
+      old = document.createElement("canvas");
+      old.width = canvas.width; old.height = canvas.height;
+      old.getContext("2d").drawImage(canvas, 0, 0);
+    }
+    canvas.width = W; canvas.height = H;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = paper; ctx.fillRect(0, 0, r.width, r.height);
+    if (old) ctx.drawImage(old, 0, 0, old.width / dpr, old.height / dpr);
+    ctx.lineCap = "round"; ctx.lineJoin = "round";
+    undoStack.length = 0;
+  }
+  addEventListener("resize", resizeCanvas);
+
+  function pos(e) {
+    const r = canvas.getBoundingClientRect();
+    return { x: e.clientX - r.left, y: e.clientY - r.top };
+  }
+  function saveUndo() {
+    try {
+      undoStack.push(ctx.getImageData(0, 0, canvas.width, canvas.height));
+      if (undoStack.length > 25) undoStack.shift();
+    } catch (err) { /* ignore */ }
+  }
+  let mode = "normal", mirror = false, paper = "#ffffff", hue = 0;
+  function line(a, b, style, w) {
+    ctx.strokeStyle = style; ctx.lineWidth = w;
+    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+  }
+  function paint(a, b) {
+    const size = +$("brushSize").value;
+    ctx.shadowBlur = 0;
+    if (erasing) { line(a, b, paper, size * 2); return; }
+    if (mode === "spray") {
+      ctx.fillStyle = color;
+      for (let i = 0; i < size * 2; i++) {
+        const ang = Math.random() * Math.PI * 2, r = Math.random() * size * 1.5;
+        ctx.fillRect(b.x + Math.cos(ang) * r, b.y + Math.sin(ang) * r, 1.6, 1.6);
+      }
+      return;
+    }
+    if (mode === "neon") {
+      ctx.shadowBlur = size * 1.8; ctx.shadowColor = color;
+      line(a, b, color, size);
+      ctx.shadowBlur = 0;
+      line(a, b, "rgba(255,255,255,0.85)", Math.max(1, size / 3));
+      return;
+    }
+    if (mode === "rainbow") { hue = (hue + 4) % 360; line(a, b, "hsl(" + hue + ",100%,55%)", size); return; }
+    line(a, b, color, size);
+  }
+  function stroke(a, b) {
+    paint(a, b);
+    if (mirror) {
+      const w = canvas.getBoundingClientRect().width;
+      paint({ x: w - a.x, y: a.y }, { x: w - b.x, y: b.y });
+    }
+  }
+  document.querySelectorAll(".mode-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".mode-btn").forEach((x) => x.classList.remove("active-mode"));
+      btn.classList.add("active-mode"); mode = btn.dataset.mode;
+      erasing = false; $("eraserBtn").classList.remove("lime"); $("eraserBtn").classList.add("ghost");
+    });
+  });
+  $("mirrorBtn").addEventListener("click", () => {
+    mirror = !mirror;
+    $("mirrorBtn").textContent = "🪞 Mirror: " + (mirror ? "ON" : "OFF");
+    $("mirrorBtn").classList.toggle("on", mirror);
+  });
+  $("paperBtn").addEventListener("click", () => {
+    saveUndo();
+    paper = paper === "#ffffff" ? "#0a0f24" : "#ffffff";
+    $("paperBtn").textContent = paper === "#ffffff" ? "🌙 Dark Paper" : "☀️ White Paper";
+    const r = canvas.getBoundingClientRect();
+    ctx.shadowBlur = 0; ctx.fillStyle = paper; ctx.fillRect(0, 0, r.width, r.height);
+  });
+  canvas.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    saveUndo();
+    drawing = true; last = pos(e);
+    try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+    stroke(last, { x: last.x + 0.01, y: last.y + 0.01 });
+  });
+  let strokePts = [];
+  function neonPath(pts, flip) {
+    const w = canvas.getBoundingClientRect().width;
+    ctx.beginPath();
+    pts.forEach((p, i) => {
+      const x = flip ? w - p.x : p.x;
+      i ? ctx.lineTo(x, p.y) : ctx.moveTo(x, p.y);
+    });
+  }
+  function redrawNeon() {
+    const snap = undoStack[undoStack.length - 1];
+    if (snap) ctx.putImageData(snap, 0, 0);
+    const size = +$("brushSize").value;
+    [false, true].forEach((flip) => {
+      if (flip && !mirror) return;
+      ctx.shadowBlur = size * 1.8; ctx.shadowColor = color; ctx.strokeStyle = color; ctx.lineWidth = size;
+      neonPath(strokePts, flip); ctx.stroke();
+      ctx.shadowBlur = 0; ctx.strokeStyle = "rgba(255,255,255,0.85)"; ctx.lineWidth = Math.max(1, size / 3);
+      neonPath(strokePts, flip); ctx.stroke();
+    });
+  }
+  canvas.addEventListener("pointerdown", () => { strokePts = [last]; });
+  canvas.addEventListener("pointermove", (e) => {
+    if (!drawing) return;
+    e.preventDefault();
+    const p = pos(e);
+    if (mode === "neon" && !erasing) { strokePts.push(p); redrawNeon(); }
+    else stroke(last, p);
+    last = p;
+  });
+  const stop = () => { drawing = false; last = null; };
+  canvas.addEventListener("pointerup", stop);
+  canvas.addEventListener("pointercancel", stop);
+  canvas.addEventListener("pointerleave", stop);
+
+  $("undoBtn").addEventListener("click", () => {
+    const img = undoStack.pop();
+    if (img) ctx.putImageData(img, 0, 0);
+  });
+  $("clearBtn").addEventListener("click", () => {
+    saveUndo();
+    const r = canvas.getBoundingClientRect();
+    ctx.shadowBlur = 0; ctx.fillStyle = paper; ctx.fillRect(0, 0, r.width, r.height);
+  });
+  requestAnimationFrame(resizeCanvas);
+
+  /* ===== STOPWATCH ===== */
+  let running = false, startTime = 0, elapsed = 0, lastLapTotal = 0, laps = [];
+  const ringArc = $("ringArc");
+  function fmt(ms) {
+    const m = Math.floor(ms / 60000), s = Math.floor((ms % 60000) / 1000), c = Math.floor((ms % 1000) / 10);
+    return { main: String(m).padStart(2, "0") + ":" + String(s).padStart(2, "0"), cs: "." + String(c).padStart(2, "0") };
+  }
+  function render(ms) {
+    const f = fmt(ms);
+    $("clock").innerHTML = f.main + "<small>" + f.cs + "</small>";
+    ringArc.setAttribute("stroke-dashoffset", 553 - ((ms % 60000) / 60000) * 553);
+  }
+  function tick() {
+    if (!running) return;
+    render(elapsed + (performance.now() - startTime));
+    requestAnimationFrame(tick);
+  }
+  function now() { return running ? elapsed + (performance.now() - startTime) : elapsed; }
+
+  $("startBtn").addEventListener("click", () => {
+    if (!running) {
+      running = true; startTime = performance.now();
+      $("startBtn").textContent = "⏸️ Pause"; $("startBtn").classList.replace("lime", "pink");
+      $("lapBtn").disabled = false; $("resetBtn").disabled = false;
+      requestAnimationFrame(tick);
+    } else {
+      elapsed += performance.now() - startTime; running = false;
+      $("startBtn").textContent = "▶️ Start"; $("startBtn").classList.replace("pink", "lime");
+      $("lapBtn").disabled = true;
+      render(elapsed);
+    }
+  });
+  $("lapBtn").addEventListener("click", () => {
+    if (!running) return;
+    const t = now();
+    laps.push(t - lastLapTotal); lastLapTotal = t;
+    drawLaps();
+  });
+  $("resetBtn").addEventListener("click", () => {
+    running = false; elapsed = 0; lastLapTotal = 0; laps = [];
+    $("startBtn").textContent = "▶️ Start"; $("startBtn").classList.remove("pink"); $("startBtn").classList.add("lime");
+    $("lapBtn").disabled = true; $("resetBtn").disabled = true;
+    render(0); drawLaps();
+  });
+  function drawLaps() {
+    const box = $("laps"); box.innerHTML = "";
+    if (!laps.length) return;
+    const min = Math.min(...laps), max = Math.max(...laps);
+    for (let i = laps.length - 1; i >= 0; i--) {
+      const f = fmt(laps[i]);
+      const div = document.createElement("div");
+      div.className = "lap" + (laps.length > 1 && laps[i] === min ? " best" : "") + (laps.length > 1 && laps[i] === max ? " worst" : "");
+      div.innerHTML = "<span>🏁 Lap " + (i + 1) + "</span><span>" + f.main + f.cs + "</span>";
+      box.appendChild(div);
+    }
+  }
+
+  /* ===== DICE ===== */
+  const PIPS = { 1: [5], 2: [1, 9], 3: [1, 5, 9], 4: [1, 3, 7, 9], 5: [1, 3, 5, 7, 9], 6: [1, 3, 4, 6, 7, 9] };
+  // rotation that brings each face to the front
+  const FACE_ROT = { 1: [0, 0], 6: [0, 180], 2: [0, -90], 5: [0, 90], 3: [-90, 0], 4: [90, 0] };
+  let diceCount = 2, dice = [], rolling = false, history = [];
+
+  function makeFace(n) {
+    const f = document.createElement("div");
+    f.className = "face f" + n;
+    for (let cell = 1; cell <= 9; cell++) {
+      const slot = document.createElement("div");
+      if (PIPS[n].includes(cell)) slot.className = "pip";
+      f.appendChild(slot);
+    }
+    return f;
+  }
+  function buildDice() {
+    const area = $("diceArea"); area.innerHTML = ""; dice = [];
+    for (let i = 0; i < diceCount; i++) {
+      const wrap = document.createElement("div");
+      const holder = document.createElement("div"); holder.className = "die-holder";
+      const die = document.createElement("div"); die.className = "die";
+      for (let n = 1; n <= 6; n++) die.appendChild(makeFace(n));
+      holder.appendChild(die); wrap.appendChild(holder);
+      const sh = document.createElement("div"); sh.className = "shadow"; wrap.appendChild(sh);
+      area.appendChild(wrap);
+      dice.push({ el: die, spinX: 0, spinY: 0 });
+    }
+    $("diceCount").textContent = diceCount;
+  }
+  $("diceMinus").addEventListener("click", () => { if (!rolling && diceCount > 1) { diceCount--; buildDice(); $("diceTotal").textContent = "Tap ROLL!"; } });
+  $("dicePlus").addEventListener("click", () => { if (!rolling && diceCount < 6) { diceCount++; buildDice(); $("diceTotal").textContent = "Tap ROLL!"; } });
+
+  $("rollBtn").addEventListener("click", () => {
+    if (rolling) return;
+    rolling = true; $("rollBtn").disabled = true;
+    for (let i = 0; i < 8; i++) beep(200 + Math.random() * 200, 0.04, "square", 0.05, i * 0.12);
+    $("diceTotal").textContent = "Rolling...";
+    const results = dice.map((d) => {
+      const v = 1 + Math.floor(Math.random() * 6);
+      d.spinX += 360 * (2 + Math.floor(Math.random() * 3));
+      d.spinY += 360 * (2 + Math.floor(Math.random() * 3));
+      const [rx, ry] = FACE_ROT[v];
+      d.el.style.transform = "rotateX(" + (d.spinX + rx) + "deg) rotateY(" + (d.spinY + ry) + "deg)";
+      return v;
+    });
+    setTimeout(() => {
+      const sum = results.reduce((a, b) => a + b, 0);
+      $("diceTotal").textContent = diceCount > 1 ? results.join(" + ") + " = " + sum : "You rolled " + sum + "!";
+      if (diceCount > 1 && results.every((v) => v === results[0])) {
+        $("diceTotal").textContent += "  🔥 ALL MATCH!";
+        confetti(); tada();
+      } else beep(500 + sum * 20, 0.15, "triangle");
+      history.unshift(sum); history = history.slice(0, 8);
+      $("diceHistory").textContent = "Last rolls: " + history.join(", ");
+      rolling = false; $("rollBtn").disabled = false;
+    }, 1350);
+  });
+  buildDice();
+
+  /* ===== TEAMS ===== */
+  let teamCount = 2;
+  const TEAM_STYLE = [
+    ["🔥 Red Team", "#ff4b4b"], ["🌊 Blue Team", "#00c3ff"], ["🌿 Green Team", "#7dff3a"],
+    ["⚡ Yellow Team", "#ffd23f"], ["💜 Purple Team", "#b026ff"], ["🌸 Pink Team", "#ff2bd6"]
+  ];
+  function getNames() {
+    return $("names").value.split(/[\n,]+/).map((s) => s.trim()).filter(Boolean);
+  }
+  function shuffle(a) {
+    a = a.slice();
+    for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+    return a;
+  }
+  function esc(s) { return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+
+  $("teamMinus").addEventListener("click", () => { if (teamCount > 2) { teamCount--; $("teamCount").textContent = teamCount; } });
+  $("teamPlus").addEventListener("click", () => { if (teamCount < 6) { teamCount++; $("teamCount").textContent = teamCount; } });
+
+  $("makeTeamsBtn").addEventListener("click", () => {
+    const names = getNames();
+    $("picked").textContent = ""; $("teamMsg").textContent = "";
+    if (names.length < teamCount) {
+      $("teamMsg").textContent = "You need at least " + teamCount + " names for " + teamCount + " teams.";
+      $("teamsOut").innerHTML = ""; return;
+    }
+    const mixed = shuffle(names), groups = Array.from({ length: teamCount }, () => []);
+    mixed.forEach((n, i) => groups[i % teamCount].push(n));
+    const out = $("teamsOut"); out.innerHTML = "";
+    groups.forEach((g, i) => {
+      const [title, col] = TEAM_STYLE[i];
+      const card = document.createElement("div");
+      card.className = "team"; card.style.borderColor = col; card.style.animationDelay = (i * 0.12) + "s";
+      card.style.boxShadow = "0 0 16px " + col + "66";
+      card.innerHTML = '<h3 style="color:' + col + '">' + title + "</h3><ul>" + g.map((n) => "<li>⭐ " + esc(n) + "</li>").join("") + "</ul>";
+      out.appendChild(card);
+    });
+  });
+
+  $("pickOneBtn").addEventListener("click", () => {
+    const names = getNames();
+    $("teamMsg").textContent = "";
+    if (!names.length) { $("teamMsg").textContent = "Type some names first!"; return; }
+    const btn = $("pickOneBtn"); btn.disabled = true;
+    let spins = 0;
+    const iv = setInterval(() => {
+      $("picked").textContent = "🎯 " + names[Math.floor(Math.random() * names.length)];
+      if (++spins > 18) {
+        clearInterval(iv);
+        $("picked").textContent = "🏆 " + names[Math.floor(Math.random() * names.length)] + "!";
+        btn.disabled = false; tada(); confetti();
+      } else {
+        beep(500 + spins * 30, 0.04, "square", 0.05);
+      }
+    }, 80);
+  });
+
+  $("clearNamesBtn").addEventListener("click", () => {
+    $("names").value = ""; $("teamsOut").innerHTML = ""; $("picked").textContent = ""; $("teamMsg").textContent = "";
+  });
+
+  /* ===== COIN FLIP ===== */
+  let coinRot = 0, heads = 0, tails = 0, streak = 0, lastSide = null, wins = 0, flipping = false;
+  function coinStats() {
+    $("statH").textContent = heads; $("statT").textContent = tails;
+    $("statS").textContent = streak; $("statW").textContent = wins;
+  }
+  function flip(call) {
+    if (flipping) return;
+    flipping = true;
+    ["callHeads", "callTails", "flipBtn"].forEach((id) => ($(id).disabled = true));
+    $("coinResult").textContent = call ? "You called " + (call === "H" ? "Heads 👑" : "Tails ⭐") + "..." : "Flipping...";
+    const side = Math.random() < 0.5 ? "H" : "T";
+    const cur = ((coinRot % 360) + 360) % 360, want = side === "H" ? 0 : 180;
+    coinRot += 1800 + ((want - cur + 360) % 360);
+    $("coinEl").style.transform = "rotateX(" + coinRot + "deg)";
+    for (let i = 0; i < 10; i++) beep(1200 + i * 40, 0.03, "sine", 0.05, i * 0.15);
+    setTimeout(() => {
+      side === "H" ? heads++ : tails++;
+      streak = side === lastSide ? streak + 1 : 1; lastSide = side;
+      let txt = side === "H" ? "👑 HEADS!" : "⭐ TAILS!";
+      let party = false;
+      if (call) {
+        if (call === side) { wins++; txt += " You got it right! 🎉"; party = true; }
+        else txt += " Wrong call 😅";
+      }
+      if (streak >= 3) { txt += " (" + streak + " in a row!)"; party = true; }
+      $("coinResult").textContent = txt;
+      coinStats();
+      if (party) { confetti(); tada(); } else beep(880, 0.2, "triangle");
+      flipping = false;
+      ["callHeads", "callTails", "flipBtn"].forEach((id) => ($(id).disabled = false));
+    }, 2050);
+  }
+  $("callHeads").addEventListener("click", () => flip("H"));
+  $("callTails").addEventListener("click", () => flip("T"));
+  $("flipBtn").addEventListener("click", () => flip(null));
+  $("coinReset").addEventListener("click", () => {
+    heads = tails = streak = wins = 0; lastSide = null; coinStats();
+    $("coinResult").textContent = "Call it or just flip!";
+  });
+
+  /* ===== COUNTDOWN TIMER ===== */
+  let tMin = 1, tSec = 0, tTotal = 60000, tLeft = 60000, tRun = false, tEnd = 0, tLastBeep = -1;
+  const pad = (n) => String(n).padStart(2, "0");
+  function tRender() {
+    const s = Math.ceil(Math.max(0, tLeft) / 1000);
+    $("tClock").textContent = pad(Math.floor(s / 60)) + ":" + pad(s % 60);
+    $("tArc").setAttribute("stroke-dashoffset", tTotal > 0 ? 553 * (1 - Math.max(0, tLeft) / tTotal) : 553);
+  }
+  function tSet(m, s) {
+    if (tRun) return;
+    tMin = Math.max(0, Math.min(99, m)); tSec = Math.max(0, Math.min(59, s));
+    tTotal = tLeft = (tMin * 60 + tSec) * 1000;
+    $("tMinVal").textContent = tMin; $("tSecVal").textContent = tSec; $("tIcon").textContent = "⏳";
+    tRender();
+  }
+  $("tMinUp").addEventListener("click", () => tSet(tMin + 1, tSec));
+  $("tMinDown").addEventListener("click", () => tSet(tMin - 1, tSec));
+  $("tSecUp").addEventListener("click", () => tSec >= 55 ? tSet(tMin + 1, 0) : tSet(tMin, tSec + 5));
+  $("tSecDown").addEventListener("click", () => tSec < 5 && tMin > 0 ? tSet(tMin - 1, 55) : tSet(tMin, tSec - 5));
+  document.querySelectorAll(".preset").forEach((b) => {
+    b.addEventListener("click", () => { const s = +b.dataset.sec; tSet(Math.floor(s / 60), s % 60); });
+  });
+  function tSetButtons(on) {
+    ["tMinUp", "tMinDown", "tSecUp", "tSecDown"].forEach((id) => ($(id).disabled = on));
+    document.querySelectorAll(".preset").forEach((b) => (b.disabled = on));
+  }
+  function tLoop() {
+    if (!tRun) return;
+    tLeft = tEnd - performance.now();
+    const secLeft = Math.ceil(tLeft / 1000);
+    if (secLeft <= 5 && secLeft > 0 && secLeft !== tLastBeep) { tLastBeep = secLeft; beep(660, 0.12, "square", 0.08); }
+    if (tLeft <= 0) {
+      tLeft = 0; tRun = false; tRender(); timeUp(); return;
+    }
+    tRender();
+    requestAnimationFrame(tLoop);
+  }
+  function timeUp() {
+    $("tClock").textContent = "TIME'S UP!"; $("tIcon").textContent = "⏰";
+    $("tStart").textContent = "▶️ Start"; $("tStart").classList.replace("pink", "lime");
+    tSetButtons(false);
+    const p = $("timer"); p.classList.remove("flash"); void p.offsetWidth; p.classList.add("flash");
+    for (let i = 0; i < 6; i++) { beep(880, 0.15, "square", 0.12, i * 0.3); beep(1100, 0.15, "square", 0.12, i * 0.3 + 0.15); }
+    confetti();
+  }
+  $("tStart").addEventListener("click", () => {
+    if (!tRun) {
+      if (tLeft <= 0) { tLeft = tTotal; }
+      if (tLeft <= 0) return;
+      tRun = true; tEnd = performance.now() + tLeft; tLastBeep = -1; $("tIcon").textContent = "⏳";
+      $("tStart").textContent = "⏸️ Pause"; $("tStart").classList.replace("lime", "pink");
+      tSetButtons(true);
+      requestAnimationFrame(tLoop);
+    } else {
+      tRun = false; tLeft = tEnd - performance.now();
+      $("tStart").textContent = "▶️ Start"; $("tStart").classList.replace("pink", "lime");
+      tRender();
+    }
+  });
+  $("tReset").addEventListener("click", () => {
+    tRun = false; tLeft = tTotal; $("tIcon").textContent = "⏳"; $("timer").classList.remove("flash");
+    $("tStart").textContent = "▶️ Start"; $("tStart").classList.remove("pink"); $("tStart").classList.add("lime");
+    tSetButtons(false); tRender();
+  });
+  tRender();
+
+  /* ===== SPIN WHEEL ===== */
+  const wc = $("wheel"), wx = wc.getContext("2d");
+  let wRot = 0, wSpinning = false, lastWinner = null;
+  function wNames() {
+    return $("wheelNames").value.split(/[\n,]+/).map((s) => s.trim()).filter(Boolean);
+  }
+  function drawWheel() {
+    const size = wc.getBoundingClientRect().width;
+    if (!size) return;
+    const dpr = window.devicePixelRatio || 1, px = Math.round(size * dpr);
+    if (wc.width !== px) { wc.width = px; wc.height = px; }
+    wx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    wx.clearRect(0, 0, size, size);
+    const r = size / 2, list = wNames(), names = list.length ? list : ["Add options!"], seg = (Math.PI * 2) / names.length;
+    names.forEach((n, i) => {
+      const a0 = wRot + i * seg, h = Math.round((i * 360) / names.length);
+      wx.beginPath(); wx.moveTo(r, r); wx.arc(r, r, r - 8, a0, a0 + seg); wx.closePath();
+      const g = wx.createRadialGradient(r, r, 10, r, r, r);
+      g.addColorStop(0, "hsl(" + h + ",95%,75%)"); g.addColorStop(1, "hsl(" + h + ",90%,48%)");
+      wx.fillStyle = g; wx.fill();
+      wx.strokeStyle = "rgba(255,255,255,0.7)"; wx.lineWidth = 2; wx.stroke();
+      wx.save(); wx.translate(r, r); wx.rotate(a0 + seg / 2);
+      wx.textAlign = "right"; wx.textBaseline = "middle"; wx.fillStyle = "#0b1030";
+      wx.font = "bold " + Math.max(12, Math.min(22, size / (names.length + 8))) + "px sans-serif";
+      wx.fillText(n.length > 14 ? n.slice(0, 13) + "…" : n, r - 22, 0);
+      wx.restore();
+    });
+    wx.beginPath(); wx.arc(r, r, r - 5, 0, Math.PI * 2); wx.lineWidth = 6; wx.strokeStyle = "#00f0ff"; wx.stroke();
+    const hub = wx.createRadialGradient(r - 6, r - 6, 2, r, r, r * 0.13);
+    hub.addColorStop(0, "#fff6b0"); hub.addColorStop(1, "#d99a00");
+    wx.beginPath(); wx.arc(r, r, r * 0.13, 0, Math.PI * 2); wx.fillStyle = hub; wx.fill();
+    wx.lineWidth = 3; wx.strokeStyle = "#fff"; wx.stroke();
+  }
+  function wIndexAtPointer(n) {
+    const seg = (Math.PI * 2) / n, TAU = Math.PI * 2;
+    return Math.floor((((1.5 * Math.PI - wRot) % TAU) + TAU) % TAU / seg) % n;
+  }
+  $("wheelNames").addEventListener("input", () => { if (!wSpinning) drawWheel(); });
+  $("useTeamNames").addEventListener("click", () => {
+    if (!getNames().length) { $("wheelMsg").textContent = "Type names in the Teams tab first!"; return; }
+    $("wheelNames").value = getNames().join("\n"); $("wheelMsg").textContent = ""; drawWheel();
+  });
+  $("spinBtn").addEventListener("click", () => {
+    if (wSpinning) return;
+    const names = wNames();
+    if (names.length < 2) { $("wheelMsg").textContent = "Add at least 2 options to spin!"; return; }
+    $("wheelMsg").textContent = ""; $("wheelResult").textContent = "";
+    wSpinning = true; $("spinBtn").disabled = true; $("removeWinBtn").disabled = true;
+    const start = wRot, delta = Math.PI * 2 * (5 + Math.random() * 3) + Math.random() * Math.PI * 2;
+    const dur = 4500, t0 = performance.now();
+    let lastIdx = wIndexAtPointer(names.length);
+    function anim(now) {
+      const p = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - p, 4);
+      wRot = start + delta * e;
+      const idx = wIndexAtPointer(names.length);
+      if (idx !== lastIdx) { lastIdx = idx; beep(1400, 0.02, "square", 0.04); }
+      drawWheel();
+      if (p < 1) { requestAnimationFrame(anim); return; }
+      wRot %= Math.PI * 2;
+      lastWinner = names[wIndexAtPointer(names.length)];
+      $("wheelResult").textContent = "🎉 " + lastWinner + "!";
+      confetti(); tada();
+      wSpinning = false; $("spinBtn").disabled = false; $("removeWinBtn").disabled = false;
+    }
+    requestAnimationFrame(anim);
+  });
+  $("removeWinBtn").addEventListener("click", () => {
+    if (lastWinner === null || wSpinning) return;
+    const names = wNames(), i = names.indexOf(lastWinner);
+    if (i > -1) names.splice(i, 1);
+    $("wheelNames").value = names.join("\n");
+    lastWinner = null; $("removeWinBtn").disabled = true; $("wheelResult").textContent = "";
+    drawWheel();
+  });
+  addEventListener("resize", drawWheel);
+
+  /* ===== SCOREBOARD ===== */
+  const P_COLORS = ["#00c3ff", "#ff4b4b", "#7dff3a", "#ffd23f", "#b026ff", "#ff2bd6"];
+  let players = [{ n: "Player 1", s: 0 }, { n: "Player 2", s: 0 }];
+  function buildPlayers() {
+    const box = $("players"); box.innerHTML = "";
+    players.forEach((p, i) => {
+      const col = P_COLORS[i];
+      const card = document.createElement("div");
+      card.className = "player"; card.style.borderColor = col; card.style.boxShadow = "0 0 16px " + col + "55";
+      card.innerHTML =
+        '<div class="crown">👑</div>' +
+        '<input maxlength="16" aria-label="Player name">' +
+        '<div class="score" style="color:' + col + ";text-shadow:0 0 16px " + col + '">0</div>' +
+        '<div class="row"><button class="btn ghost" data-d="-1">−1</button>' +
+        '<button class="btn lime" data-d="1">+1</button><button class="btn gold" data-d="5">+5</button></div>';
+      const input = card.querySelector("input");
+      input.value = p.n;
+      input.addEventListener("input", () => { p.n = input.value; });
+      card.querySelectorAll("[data-d]").forEach((b) => {
+        b.addEventListener("click", () => {
+          const d = +b.dataset.d;
+          p.s += d;
+          beep(d > 0 ? 700 + Math.min(p.s, 40) * 10 : 300, 0.1, "triangle", 0.1);
+          const sc = card.querySelector(".score");
+          sc.classList.remove("bump"); void sc.offsetWidth; sc.classList.add("bump");
+          updateScores();
+        });
+      });
+      box.appendChild(card);
+    });
+    updateScores();
+  }
+  function updateScores() {
+    const cards = document.querySelectorAll(".player");
+    const max = Math.max(...players.map((p) => p.s));
+    players.forEach((p, i) => {
+      cards[i].querySelector(".score").textContent = p.s;
+      cards[i].classList.toggle("leader", max > 0 && p.s === max);
+    });
+  }
+  $("addPlayer").addEventListener("click", () => {
+    if (players.length >= 6) return;
+    players.push({ n: "Player " + (players.length + 1), s: 0 }); buildPlayers();
+  });
+  $("removePlayer").addEventListener("click", () => {
+    if (players.length <= 2) return;
+    players.pop(); buildPlayers();
+  });
+  $("resetScores").addEventListener("click", () => { players.forEach((p) => (p.s = 0)); updateScores(); });
+  buildPlayers();
+})();
+</script>
+</body>
+</html>
